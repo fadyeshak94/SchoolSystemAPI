@@ -107,16 +107,25 @@
             display: flex;
             flex-direction: column;
             gap: 24px;
+            max-width: 210mm;
+            margin: 0 auto;
         }
 
         .grade-sheet {
             background: #ffffff;
             border: 1px solid #cbd5e1;
             border-radius: 10px;
-            padding: 18px 20px;
+            padding: 14px 16px;
             box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
             page-break-after: always;
             break-after: page;
+            display: flex;
+            flex-direction: column;
+            box-sizing: border-box;
+        }
+
+        .sheet-body {
+            flex: 1;
         }
 
         .sheet-header {
@@ -174,9 +183,9 @@
             font-weight: 800;
         }
 
-        .sheet-two-columns {
+        .sheet-multi-columns {
             display: flex;
-            gap: 12px;
+            gap: 8px;
             align-items: flex-start;
         }
 
@@ -188,45 +197,53 @@
         .grade-table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 13px;
+            font-size: var(--row-font, 13px);
             border: 1.5px solid #1e293b;
+            table-layout: fixed;
         }
 
         .grade-table thead th {
             background: #1e293b;
             color: #ffffff;
             border: 1px solid #1e293b;
-            padding: 7px 6px;
+            padding: var(--head-pad, 7px 5px);
             text-align: center;
             font-weight: 700;
             white-space: nowrap;
+            font-size: var(--head-font, 12.5px);
         }
 
         .grade-table tbody td {
             border: 1px solid #64748b;
-            padding: 6px 6px;
+            padding: var(--row-pad, 5px 5px);
             text-align: center;
             color: #0f172a;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            line-height: 1.2;
         }
 
         .grade-table tbody tr:nth-child(even) {
             background: #f8fafc;
         }
 
-        .grade-table .col-num { width: 32px; font-weight: 700; color: #475569; }
-        .grade-table .col-id { width: 58px; font-family: monospace; font-weight: 700; color: #1e3a8a; }
-        .grade-table .col-name { text-align: right; font-weight: 700; padding-right: 8px; }
-        .grade-table .col-att { width: 95px; font-weight: 800; background: #f0fdf4 !important; color: #166534; }
-        .grade-table .col-exam { width: 115px; background: #ffffff !important; height: 24px; }
+        .grade-table .col-num { width: 28px; font-weight: 700; color: #475569; }
+        .grade-table .col-id { width: 52px; font-family: monospace; font-weight: 700; color: #1e3a8a; }
+        .grade-table .col-name { text-align: right; font-weight: 700; padding-right: 6px; }
+        .grade-table .col-att { width: 78px; font-weight: 800; background: #f0fdf4 !important; color: #166534; }
+        .grade-table .col-exam { width: 95px; background: #ffffff !important; }
 
-        /* Compact widths when 2 columns are used */
-        .sheet-two-columns .grade-table { font-size: 11.5px; }
-        .sheet-two-columns .grade-table thead th { padding: 5px 4px; font-size: 11px; }
-        .sheet-two-columns .grade-table tbody td { padding: 4px 4px; }
-        .sheet-two-columns .grade-table .col-num { width: 24px; }
-        .sheet-two-columns .grade-table .col-id { width: 42px; }
-        .sheet-two-columns .grade-table .col-att { width: 62px; }
-        .sheet-two-columns .grade-table .col-exam { width: 72px; height: 20px; }
+        /* Compact column widths for 2 or 3 columns */
+        .cols-2 .grade-table .col-num { width: 22px; }
+        .cols-2 .grade-table .col-id { width: 38px; }
+        .cols-2 .grade-table .col-att { width: 48px; }
+        .cols-2 .grade-table .col-exam { width: 56px; }
+
+        .cols-3 .grade-table .col-num { width: 18px; }
+        .cols-3 .grade-table .col-id { width: 32px; }
+        .cols-3 .grade-table .col-att { width: 36px; }
+        .cols-3 .grade-table .col-exam { width: 42px; }
 
         .sheet-footer {
             margin-top: 14px;
@@ -255,7 +272,7 @@
         @media print {
             @page {
                 size: A4 portrait;
-                margin: 7mm 7mm;
+                margin: 5mm 6mm;
             }
 
             html, body {
@@ -277,10 +294,12 @@
                 margin: 0 !important;
                 padding: 0 !important;
                 gap: 0 !important;
+                max-width: none !important;
             }
 
             .grade-sheet {
-                display: block !important;
+                display: flex !important;
+                flex-direction: column !important;
                 page-break-after: always !important;
                 break-after: page !important;
                 page-break-inside: avoid !important;
@@ -290,7 +309,9 @@
                 box-shadow: none !important;
                 margin: 0 !important;
                 padding: 0 !important;
-                min-height: 97vh !important;
+                height: 285mm !important;
+                max-height: 285mm !important;
+                overflow: hidden !important;
                 box-sizing: border-box !important;
             }
 
@@ -302,8 +323,13 @@
             .sheet-header {
                 border: 1.5px solid #000000 !important;
                 background: #f1f5f9 !important;
-                padding: 7px 10px !important;
-                margin-bottom: 8px !important;
+                padding: 5px 8px !important;
+                margin-bottom: 6px !important;
+            }
+
+            .sheet-body {
+                flex: 1 !important;
+                overflow: hidden !important;
             }
 
             .sheet-meta-item {
@@ -326,6 +352,8 @@
             }
 
             .sheet-footer {
+                margin-top: auto !important;
+                padding-top: 6px !important;
                 border-top: 1.5px dashed #000000 !important;
                 color: #000000 !important;
             }
@@ -555,26 +583,42 @@
             loadedSheets.forEach(sheet => {
                 const students = sheet.students || [];
                 const termLabel = sheet.term === 'ت2' ? 'التيرم الثاني' : 'التيرم الأول';
-                const useTwoCols = students.length > 26;
+
+                // Choose column count so every class+subject fits on ONE A4 page regardless of student count
+                const colCount = students.length > 76 ? 3 : (students.length > 26 ? 2 : 1);
+                const rowsPerCol = Math.ceil(students.length / colCount);
+
+                // Compute density variables based on rowsPerCol
+                let rowFont = '13px', rowPad = '5px 5px', headFont = '12px', headPad = '6px 5px';
+                if (rowsPerCol > 52) {
+                    rowFont = '8px'; rowPad = '1px 2px'; headFont = '8.5px'; headPad = '2px 2px';
+                } else if (rowsPerCol > 42) {
+                    rowFont = '9px'; rowPad = '2px 3px'; headFont = '9.5px'; headPad = '3px 3px';
+                } else if (rowsPerCol > 32) {
+                    rowFont = '10px'; rowPad = '2.5px 3px'; headFont = '10px'; headPad = '4px 3px';
+                } else if (colCount >= 2) {
+                    rowFont = '11px'; rowPad = '3.5px 4px'; headFont = '11px'; headPad = '5px 4px';
+                }
+
+                const styleVars = `--row-font:${rowFont}; --row-pad:${rowPad}; --head-font:${headFont}; --head-pad:${headPad};`;
 
                 let tableHtml = '';
                 if (students.length === 0) {
                     tableHtml = `<div style="text-align:center; padding:25px; border:1px solid #cbd5e1; border-radius:8px; color:#64748b;">لا يوجد طلاب مسجلون في هذا الفصل</div>`;
-                } else if (useTwoCols) {
-                    const half = Math.ceil(students.length / 2);
-                    const col1 = students.slice(0, half);
-                    const col2 = students.slice(half);
-                    tableHtml = `
-                        <div class="sheet-two-columns">
-                            <div class="sheet-col">${buildTableHtml(col1, 1)}</div>
-                            <div class="sheet-col">${buildTableHtml(col2, half + 1)}</div>
-                        </div>`;
-                } else {
+                } else if (colCount === 1) {
                     tableHtml = buildTableHtml(students, 1);
+                } else {
+                    const colsHtml = [];
+                    for (let c = 0; c < colCount; c++) {
+                        const start = c * rowsPerCol;
+                        const slice = students.slice(start, start + rowsPerCol);
+                        colsHtml.push(`<div class="sheet-col">${buildTableHtml(slice, start + 1)}</div>`);
+                    }
+                    tableHtml = `<div class="sheet-multi-columns cols-${colCount}">${colsHtml.join('')}</div>`;
                 }
 
                 html += `
-                <div class="grade-sheet">
+                <div class="grade-sheet" style="${styleVars}">
                     <div class="sheet-header">
                         <div class="sheet-title-top">
                             <span class="church-title">⛪ مدرسة القديس ديديموس - كنيسة الشهيد العظيم مارمينا والبابا كيرلس السادس</span>
@@ -589,7 +633,9 @@
                         </div>
                     </div>
 
-                    ${tableHtml}
+                    <div class="sheet-body">
+                        ${tableHtml}
+                    </div>
 
                     <div class="sheet-footer">
                         <div>اسم الخادم: ............................................</div>
@@ -601,6 +647,28 @@
 
             html += '</div>';
             container.innerHTML = html;
+            fitSheetsToSingleA4();
+        }
+
+        function fitSheetsToSingleA4() {
+            // A4 printable height at 96dpi (~285mm = 1077px); target max 1045px for safety
+            const maxPageHeightPx = 1045;
+            document.querySelectorAll('.grade-sheet').forEach(sheet => {
+                const body = sheet.querySelector('.sheet-body');
+                if (!body) return;
+                body.style.zoom = '';
+                const currentHeight = sheet.scrollHeight;
+                if (currentHeight > maxPageHeightPx) {
+                    const headerH = sheet.querySelector('.sheet-header')?.offsetHeight || 0;
+                    const footerH = sheet.querySelector('.sheet-footer')?.offsetHeight || 0;
+                    const availableBodyH = Math.max(200, maxPageHeightPx - headerH - footerH - 30);
+                    const actualBodyH = body.scrollHeight;
+                    if (actualBodyH > availableBodyH) {
+                        const scale = Math.max(0.45, availableBodyH / actualBodyH);
+                        body.style.zoom = scale.toFixed(3);
+                    }
+                }
+            });
         }
 
         function buildTableHtml(studentList, startIdx) {
@@ -664,11 +732,11 @@
             btn.disabled = true;
 
             const opt = {
-                margin: [6, 6, 6, 6],
+                margin: [5, 6, 5, 6],
                 filename: `ورق_رصد_${stage}_${subject}_${year}.pdf`,
                 image: { type: 'jpeg', quality: 0.98 },
                 html2canvas: { scale: 2, backgroundColor: '#ffffff', useCORS: true },
-                pagebreak: { mode: ['css', 'legacy'], avoid: ['.sheet-two-columns', 'tr'], after: '.grade-sheet' },
+                pagebreak: { mode: ['css', 'legacy'], avoid: ['.sheet-multi-columns', 'tr'], after: '.grade-sheet' },
                 jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
             };
 
