@@ -284,6 +284,166 @@ public class GradesController : ControllerBase
         return Ok(new { success = true, message = $"تم حفظ {savedCount} تعديل بنجاح" });
     }
 
+    // 2.5. جلب بيانات ورق رصد الدرجات للطباعة (مرصود به الغياب ومجهز للطباعة)
+    [HttpGet("print-sheets")]
+    public async Task<IActionResult> GetPrintSheets(
+        [FromQuery] string? stage,
+        [FromQuery] int? classId,
+        [FromQuery] string? subject,
+        [FromQuery] string? term,
+        [FromQuery] string? academicYear)
+    {
+        var appSettings = (await _uow.AppSettings.FindAsync(s => true)).FirstOrDefault();
+        var resolvedYear = !string.IsNullOrEmpty(academicYear) ? academicYear : (appSettings?.AcademicYear ?? "2024/2025");
+        var resolvedTermRaw = !string.IsNullOrEmpty(term) ? term : (appSettings?.CurrentTerm ?? "1");
+        var normalizedTerm = NormalizeTerm(resolvedTermRaw);
+
+        var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "Secretary";
+        var userIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        int.TryParse(userIdStr, out int userId);
+
+        var allClasses = (await _uow.ClassRooms.FindAsync(c => true)).ToList();
+        List<ServantAssignment> servantAssignments = new();
+
+        if (role == "StageSupervisor")
+        {
+            var stageAccess = User.FindFirst("StageAccess")?.Value?.Trim();
+            allClasses = allClasses
+                .Where(c => (c.Stage ?? "").Trim().Equals(stageAccess, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+        else if (role == "Servant")
+        {
+            servantAssignments = (await _uow.ServantAssignments.FindAsync(sa => sa.UserId == userId)).ToList();
+            var assignedClassIds = servantAssignments.Select(sa => sa.ClassRoomId).Distinct().ToHashSet();
+            allClasses = allClasses.Where(c => assignedClassIds.Contains(c.Id)).ToList();
+        }
+        else if (role != "Admin" && role != "HeadSecretary" && role != "Secretary" && role != "User")
+        {
+            return Forbid();
+        }
+
+        if (!string.IsNullOrWhiteSpace(stage))
+        {
+            allClasses = allClasses
+                .Where(c => (c.Stage ?? "").Trim().Equals(stage.Trim(), StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+
+        if (classId.HasValue && classId.Value > 0)
+        {
+            allClasses = allClasses.Where(c => c.Id == classId.Value).ToList();
+        }
+
+        allClasses = allClasses
+            .OrderBy(c => c.Stage)
+            .ThenBy(c => c.Name)
+            .ToList();
+
+        var targetClassIds = allClasses.Select(c => c.Id).ToList();
+        if (targetClassIds.Count == 0)
+        {
+            return Ok(new { success = true, academicYear = resolvedYear, term = normalizedTerm, sheets = new List<object>() });
+        }
+
+        var studentsWithClasses = await _uow.Students.GetQueryable()
+            .Where(s => s.Enrollments.Any(e => targetClassIds.Contains(e.ClassRoomId) && e.AcademicYear == resolvedYear))
+            .Select(s => new
+            {
+                s.Id,
+                s.Name,
+                ClassIds = s.Enrollments
+                    .Where(e => targetClassIds.Contains(e.ClassRoomId) && e.AcademicYear == resolvedYear)
+                    .Select(e => e.ClassRoomId)
+                    .ToList()
+            })
+            .ToListAsync();
+
+        var allStudentIds = studentsWithClasses.Select(s => s.Id).Distinct().ToList();
+        var attendanceRecords = (await _uow.AttendanceRecords
+            .FindAsync(a => allStudentIds.Contains(a.StudentId) && a.AcademicYear == resolvedYear))
+            .Where(a => NormalizeTerm(a.Term) == normalizedTerm)
+            .ToList();
+
+        var sheets = new List<object>();
+
+        foreach (var cls in allClasses)
+        {
+            string clsStage = cls.Stage ?? "ابتدائي";
+            bool isFourSubjects = clsStage.Contains("ابتدائي ب") || clsStage.Contains("إعدادي") || clsStage.Contains("اعدادي") || clsStage.Contains("كبار");
+
+            List<string> subjects = new List<string> { "أجبية", "ألحان", "قبطي" };
+            if (isFourSubjects)
+            {
+                if (normalizedTerm == "ت1") subjects.Add("طقس");
+                else if (normalizedTerm == "ت2") subjects.Add("مواد متغيرة");
+                else { subjects.Add("طقس"); subjects.Add("مواد متغيرة"); }
+            }
+            else
+            {
+                subjects.Add("طقس");
+                subjects.Add("مواد متغيرة");
+            }
+
+            if (role == "Servant")
+            {
+                subjects = servantAssignments
+                    .Where(sa => sa.ClassRoomId == cls.Id)
+                    .Select(sa => sa.SubjectName.Replace("_", " "))
+                    .Distinct()
+                    .ToList();
+            }
+
+            if (!string.IsNullOrWhiteSpace(subject))
+            {
+                var normFilter = NormalizeSubject(subject);
+                subjects = subjects.Where(s => NormalizeSubject(s) == normFilter).ToList();
+                // Allow explicit subject selection for non-servants even if not in default list
+                if (subjects.Count == 0 && role != "Servant")
+                {
+                    subjects.Add(subject.Replace("_", " "));
+                }
+            }
+
+            var classStudents = studentsWithClasses
+                .Where(s => s.ClassIds.Contains(cls.Id))
+                .OrderBy(s => s.Name)
+                .ToList();
+
+            foreach (var sub in subjects)
+            {
+                var normSub = NormalizeSubject(sub);
+                var studentRows = classStudents.Select(s => new
+                {
+                    id = s.Id,
+                    name = s.Name,
+                    attendanceScore = CalculateAttendanceScore(
+                        attendanceRecords, s.Id, resolvedYear, normalizedTerm, normSub, cls.Stage)
+                }).ToList();
+
+                sheets.Add(new
+                {
+                    classId = cls.Id,
+                    className = cls.Name,
+                    stage = cls.Stage ?? "",
+                    academicYear = resolvedYear,
+                    term = normalizedTerm,
+                    subject = sub,
+                    totalStudents = studentRows.Count,
+                    students = studentRows
+                });
+            }
+        }
+
+        return Ok(new
+        {
+            success = true,
+            academicYear = resolvedYear,
+            term = normalizedTerm,
+            sheets
+        });
+    }
+
     private async Task<bool> IsUserAuthorizedForClassAndSubject(int classId, string subject)
     {
         var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "Secretary";
