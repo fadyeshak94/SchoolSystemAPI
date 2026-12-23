@@ -463,110 +463,151 @@ public class GradesController : ControllerBase
         var userIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         int.TryParse(userIdStr, out int userId);
 
-        string? stageAccess = null;
+        var allClasses = (await _uow.ClassRooms.FindAsync(c => true)).ToList();
         List<ServantAssignment> servantAssignments = new();
 
         if (role == "StageSupervisor")
         {
-            stageAccess = User.FindFirst("StageAccess")?.Value?.Trim();
+            var stageAccess = User.FindFirst("StageAccess")?.Value?.Trim();
+            allClasses = allClasses
+                .Where(c => (c.Stage ?? "").Trim().Equals(stageAccess, StringComparison.OrdinalIgnoreCase))
+                .ToList();
         }
         else if (role == "Servant")
         {
             servantAssignments = (await _uow.ServantAssignments.FindAsync(sa => sa.UserId == userId)).ToList();
+            var assignedClassIds = servantAssignments.Select(sa => sa.ClassRoomId).Distinct().ToHashSet();
+            allClasses = allClasses.Where(c => assignedClassIds.Contains(c.Id)).ToList();
         }
         else if (role != "Admin" && role != "HeadSecretary" && role != "Secretary" && role != "User")
         {
             return Forbid();
         }
 
-        var allGrades = await _uow.StudentGrades.GetQueryable()
-            .Include(g => g.Student)
-                .ThenInclude(s => s.Enrollments)
-                    .ThenInclude(e => e.ClassRoom)
-            .Where(g => g.AcademicYear == resolvedYear)
+        if (!string.IsNullOrWhiteSpace(stage))
+        {
+            allClasses = allClasses
+                .Where(c => (c.Stage ?? "").Trim().Equals(stage.Trim(), StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+
+        if (classId.HasValue && classId.Value > 0)
+        {
+            allClasses = allClasses.Where(c => c.Id == classId.Value).ToList();
+        }
+
+        var targetClassIds = allClasses.Select(c => c.Id).ToHashSet();
+        if (targetClassIds.Count == 0)
+        {
+            return Ok(new { success = true, academicYear = resolvedYear, term = normalizedTerm, totalCount = 0, students = new List<object>() });
+        }
+
+        var enrolledStudents = await _uow.Students.GetQueryable()
+            .Include(s => s.Enrollments)
+                .ThenInclude(e => e.ClassRoom)
+            .Where(s => s.Enrollments.Any(e => targetClassIds.Contains(e.ClassRoomId) && e.AcademicYear == resolvedYear))
             .ToListAsync();
 
-        var filteredGrades = allGrades
+        var studentIds = enrolledStudents.Select(s => s.Id).ToList();
+
+        var allGrades = (await _uow.StudentGrades
+            .FindAsync(g => studentIds.Contains(g.StudentId) && g.AcademicYear == resolvedYear))
             .Where(g => NormalizeTerm(g.Term) == normalizedTerm)
-            .Where(g => (g.ExamScore + g.AttendanceScore) < 25m);
+            .ToList();
 
-        if (examStatus == "examined")
-        {
-            filteredGrades = filteredGrades.Where(g => g.ExamScore > 1m);
-        }
-        else if (examStatus == "absent")
-        {
-            filteredGrades = filteredGrades.Where(g => g.ExamScore <= 1m);
-        }
-
-        if (!string.IsNullOrWhiteSpace(subject))
-        {
-            var normSub = NormalizeSubject(subject);
-            filteredGrades = filteredGrades.Where(g => NormalizeSubject(g.SubjectName) == normSub);
-        }
+        var attendanceRecords = (await _uow.AttendanceRecords
+            .FindAsync(a => studentIds.Contains(a.StudentId) && a.AcademicYear == resolvedYear))
+            .Where(a => NormalizeTerm(a.Term) == normalizedTerm)
+            .ToList();
 
         var studentMap = new Dictionary<int, ReexamStudentGroup>();
 
-        foreach (var g in filteredGrades)
+        foreach (var student in enrolledStudents)
         {
-            if (g.Student == null) continue;
-
-            var enrollment = g.Student.Enrollments?
-                .FirstOrDefault(e => e.AcademicYear == resolvedYear)
-                ?? g.Student.Enrollments?.OrderByDescending(e => e.Id).FirstOrDefault();
-
+            var enrollment = student.Enrollments
+                .FirstOrDefault(e => e.AcademicYear == resolvedYear && targetClassIds.Contains(e.ClassRoomId));
             var cls = enrollment?.ClassRoom;
-            var clsStage = cls?.Stage ?? "";
-            var clsName = cls?.Name ?? "غير مسجل";
-            var clsId = cls?.Id ?? 0;
+            if (cls == null) continue;
 
-            if (role == "StageSupervisor" && !clsStage.Trim().Equals(stageAccess, StringComparison.OrdinalIgnoreCase))
-                continue;
+            string clsStage = cls.Stage ?? "ابتدائي";
+            bool isFourSubjects = clsStage.Contains("ابتدائي ب") || clsStage.Contains("إعدادي") || clsStage.Contains("اعدادي") || clsStage.Contains("كبار");
+
+            List<string> subjects = new List<string> { "أجبية", "ألحان", "قبطي" };
+            if (isFourSubjects)
+            {
+                if (normalizedTerm == "ت1") subjects.Add("طقس");
+                else if (normalizedTerm == "ت2") subjects.Add("مواد متغيرة");
+                else { subjects.Add("طقس"); subjects.Add("مواد متغيرة"); }
+            }
+            else
+            {
+                subjects.Add("طقس");
+                subjects.Add("مواد متغيرة");
+            }
 
             if (role == "Servant")
             {
-                var normSub = NormalizeSubject(g.SubjectName);
-                bool hasAccess = servantAssignments.Any(sa =>
-                    sa.ClassRoomId == clsId && NormalizeSubject(sa.SubjectName) == normSub);
-                if (!hasAccess) continue;
+                subjects = servantAssignments
+                    .Where(sa => sa.ClassRoomId == cls.Id)
+                    .Select(sa => sa.SubjectName.Replace("_", " "))
+                    .Distinct()
+                    .ToList();
             }
 
-            if (!string.IsNullOrWhiteSpace(stage) && !clsStage.Trim().Equals(stage.Trim(), StringComparison.OrdinalIgnoreCase))
-                continue;
-
-            if (classId.HasValue && classId.Value > 0 && clsId != classId.Value)
-                continue;
-
-            if (!studentMap.TryGetValue(g.StudentId, out var group))
+            if (!string.IsNullOrWhiteSpace(subject))
             {
-                var (phone, hasWhatsapp) = ExtractPrimaryPhone(g.Student.PhonesJson);
-                group = new ReexamStudentGroup
+                var normFilter = NormalizeSubject(subject);
+                subjects = subjects.Where(sub => NormalizeSubject(sub) == normFilter).ToList();
+            }
+
+            var studentGrades = allGrades.Where(g => g.StudentId == student.Id).ToList();
+
+            foreach (var sub in subjects)
+            {
+                var normSub = NormalizeSubject(sub);
+                var gradeRow = studentGrades.FirstOrDefault(g => NormalizeSubject(g.SubjectName) == normSub);
+
+                decimal examScore = gradeRow?.ExamScore ?? 0m;
+                decimal attendanceScore = gradeRow != null
+                    ? gradeRow.AttendanceScore
+                    : CalculateAttendanceScore(attendanceRecords, student.Id, resolvedYear, normalizedTerm, normSub, cls.Stage);
+
+                decimal totalScore = examScore + attendanceScore;
+                if (totalScore >= 25m) continue;
+
+                bool attendedExam = examScore > 1m;
+                if (examStatus == "examined" && !attendedExam) continue;
+                if (examStatus == "absent" && attendedExam) continue;
+
+                if (!studentMap.TryGetValue(student.Id, out var group))
                 {
-                    StudentId = g.StudentId,
-                    StudentName = g.Student.Name,
-                    Stage = clsStage,
-                    ClassId = clsId,
-                    ClassName = clsName,
-                    Phone = phone,
-                    HasWhatsapp = hasWhatsapp
-                };
-                studentMap[g.StudentId] = group;
+                    var (phone, hasWhatsapp) = ExtractPrimaryPhone(student.PhonesJson);
+                    group = new ReexamStudentGroup
+                    {
+                        StudentId = student.Id,
+                        StudentName = student.Name,
+                        Stage = clsStage,
+                        ClassId = cls.Id,
+                        ClassName = cls.Name,
+                        Phone = phone,
+                        HasWhatsapp = hasWhatsapp
+                    };
+                    studentMap[student.Id] = group;
+                }
+
+                string statusLabel = attendedExam ? "امتحن (أقل من 50%)" : "لم يحضر الامتحان";
+
+                group.Subjects.Add(new ReexamSubjectItem
+                {
+                    Subject = sub,
+                    ExamScore = examScore,
+                    AttendanceScore = attendanceScore,
+                    TotalScore = totalScore,
+                    Percentage = Math.Round((totalScore / 50m) * 100m, 1),
+                    AttendedExam = attendedExam,
+                    StatusLabel = statusLabel
+                });
             }
-
-            var totalScore = g.ExamScore + g.AttendanceScore;
-            bool attendedExam = g.ExamScore > 1m;
-            string statusLabel = attendedExam ? "امتحن (أقل من 50%)" : "لم يحضر الامتحان";
-
-            group.Subjects.Add(new ReexamSubjectItem
-            {
-                Subject = g.SubjectName.Replace("_", " "),
-                ExamScore = g.ExamScore,
-                AttendanceScore = g.AttendanceScore,
-                TotalScore = totalScore,
-                Percentage = Math.Round((totalScore / 50m) * 100m, 1),
-                AttendedExam = attendedExam,
-                StatusLabel = statusLabel
-            });
         }
 
         var ordered = studentMap.Values

@@ -338,6 +338,75 @@
             white-space: nowrap;
         }
 
+        /* Force clean Arabic rendering in html2canvas (override * { font-family: Cairo } from style.css) */
+        .pdf-export-mode,
+        .pdf-export-mode * {
+            font-family: Tahoma, Arial, sans-serif !important;
+            letter-spacing: 0 !important;
+            word-spacing: normal !important;
+        }
+
+        .pdf-export-mode {
+            background: #ffffff !important;
+            color: #0f172a !important;
+            padding: 16px 20px !important;
+            width: 760px !important;
+            box-sizing: border-box !important;
+        }
+
+        .pdf-export-mode .sheet-header {
+            text-align: center;
+            border-bottom: 2.5px solid #1e3a8a;
+            padding-bottom: 12px;
+            margin-bottom: 14px;
+        }
+
+        .pdf-export-mode .sheet-title-top {
+            display: block !important;
+            margin-bottom: 10px;
+        }
+
+        .pdf-export-mode .church-title {
+            font-size: 12px;
+            color: #475569;
+            margin-bottom: 4px;
+        }
+
+        .pdf-export-mode .sheet-main-title {
+            font-size: 19px;
+            color: #1e3a8a;
+            margin: 0 0 4px 0;
+        }
+
+        .pdf-export-mode .sheet-print-date {
+            display: inline-block;
+            font-size: 11px;
+            background: transparent;
+            color: #64748b;
+            padding: 0;
+        }
+
+        .pdf-export-mode .reexam-table thead th {
+            padding: 8px 6px;
+            font-size: 12px;
+        }
+
+        .pdf-export-mode .reexam-table tbody td {
+            padding: 6px 8px;
+            font-size: 12px;
+        }
+
+        .pdf-footer {
+            margin-top: 16px;
+            padding-top: 10px;
+            border-top: 1px dashed #cbd5e1;
+            display: flex;
+            justify-content: space-between;
+            font-size: 11.5px;
+            color: #475569;
+            font-weight: 700;
+        }
+
         .btn-whatsapp {
             display: inline-flex;
             align-items: center;
@@ -628,7 +697,7 @@
             }).join('');
 
             return `
-                <div class="report-sheet" id="${forPdf ? 'pdfExportRoot' : 'pdfSheet'}" style="${forPdf ? 'border:none; box-shadow:none; padding:10px 14px; font-family: Tahoma, Arial, sans-serif;' : ''}">
+                <div class="report-sheet ${forPdf ? 'pdf-export-mode' : ''}" id="${forPdf ? 'pdfExportRoot' : 'pdfSheet'}">
                     <div class="sheet-header">
                         <div class="sheet-title-top">
                             <div>
@@ -672,6 +741,11 @@
                             ${rowsHtml}
                         </tbody>
                     </table>
+
+                    <div class="pdf-footer">
+                        <span>اعتماد أمين المرحلة: .................................</span>
+                        <span>توقيع السكرتارية: .................................</span>
+                    </div>
                 </div>`;
         }
 
@@ -763,7 +837,6 @@
             wrapper.style.width = '760px';
             wrapper.style.background = '#ffffff';
             wrapper.style.direction = 'rtl';
-            wrapper.style.fontFamily = 'Tahoma, Arial, sans-serif';
             wrapper.innerHTML = buildSheetHtml(true);
             document.body.appendChild(wrapper);
 
@@ -773,8 +846,8 @@
                 margin: [8, 6, 8, 6],
                 filename: `طلاب_الإعادة_${subject}_${term}_${year}.pdf`,
                 image: { type: 'jpeg', quality: 0.98 },
-                html2canvas: { scale: 2, backgroundColor: '#ffffff', useCORS: true, scrollY: 0, scrollX: 0 },
-                pagebreak: { mode: ['css'], avoid: ['tr', '.sheet-header'] },
+                html2canvas: { scale: 2, backgroundColor: '#ffffff', useCORS: true, scrollY: 0, scrollX: 0, windowWidth: 760 },
+                pagebreak: { mode: ['css'], avoid: ['tr', '.sheet-header', '.pdf-footer'] },
                 jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
             };
 
