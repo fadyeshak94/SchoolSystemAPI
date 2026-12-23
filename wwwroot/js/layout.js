@@ -59,6 +59,7 @@ document.addEventListener("DOMContentLoaded", () => {
             links: [
                 { path: "/SubjectGrades.html", icon: "✏️", text: "رصد الدرجات" },
                 { path: "/GradesSheets.html", icon: "📄", text: "ورق رصد الدرجات" },
+                { path: "/ReexamStudents.html", icon: "🔄", text: "طلاب امتحان الإعادة" },
                 { path: "/GradesReview.html", icon: "📝", text: "مراجعة الدرجات" },
                 { path: "/ClassResults.html", icon: "🏆", text: "النتائج" },
                 { path: "/DeaconOrdinationReport.html", icon: "✝️", text: "المؤهلون للرسامة" },

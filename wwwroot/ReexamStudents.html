@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta charset="UTF-8">
+    <title>🔄 طلاب امتحان الإعادة</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        body {
+            background-color: #f1f5f9;
+        }
+
+        .note-box {
+            background: #fef2f2;
+            border-right: 4px solid #dc2626;
+            color: #991b1b;
+            padding: 10px 15px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .controls-card {
+            background: #ffffff;
+            padding: 18px 20px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+            margin-bottom: 18px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+            gap: 12px;
+            align-items: flex-end;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .control-group label {
+            font-size: 13px;
+            font-weight: 700;
+            color: #334155;
+        }
+
+        .control-group select,
+        .control-group input[type="text"] {
+            padding: 9px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 14px;
+            background: #fff;
+            outline: none;
+            width: 100%;
+            font-family: inherit;
+        }
+
+        .control-group select:focus,
+        .message-box textarea:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+        }
+
+        .checkbox-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 12px;
+            font-size: 13.5px;
+            font-weight: 700;
+            color: #334155;
+        }
+
+        .checkbox-row input {
+            width: 17px;
+            height: 17px;
+            accent-color: var(--primary);
+            cursor: pointer;
+        }
+
+        .message-box {
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px dashed #cbd5e1;
+        }
+
+        .message-box label {
+            display: block;
+            font-size: 13px;
+            font-weight: 700;
+            color: #1e293b;
+            margin-bottom: 6px;
+        }
+
+        .message-box textarea {
+            width: 100%;
+            min-height: 64px;
+            padding: 9px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 13.5px;
+            font-family: inherit;
+            resize: vertical;
+            box-sizing: border-box;
+        }
+
+        .message-hints {
+            font-size: 11.5px;
+            color: #64748b;
+            margin-top: 4px;
+        }
+
+        .actions-row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid #f1f5f9;
+        }
+
+        .btn-action {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 9px 16px;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 13.5px;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+        .btn-action:hover { opacity: 0.92; transform: translateY(-1px); }
+        .btn-action:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+        .btn-search { background: var(--primary); color: #fff; }
+        .btn-print { background: #0284c7; color: #fff; }
+        .btn-pdf { background: #16a34a; color: #fff; }
+        .btn-excel { background: #107c41; color: #fff; }
+
+        .report-sheet {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 12px;
+            padding: 18px 20px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .sheet-header {
+            border: 1.5px solid #1e293b;
+            border-radius: 8px;
+            background: #f8fafc;
+            padding: 10px 14px;
+            margin-bottom: 14px;
+        }
+
+        .sheet-title-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            border-bottom: 1px dashed #94a3b8;
+            padding-bottom: 7px;
+            margin-bottom: 8px;
+        }
+
+        .church-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: #475569;
+        }
+
+        .sheet-main-title {
+            font-size: 16px;
+            font-weight: 800;
+            color: #991b1b;
+        }
+
+        .sheet-meta-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            font-size: 13px;
+            color: #0f172a;
+        }
+
+        .sheet-meta-item {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            padding: 4px 10px;
+        }
+
+        .reexam-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13.5px;
+            border: 1.5px solid #1e293b;
+        }
+
+        .reexam-table thead th {
+            background: #1e293b;
+            color: #ffffff;
+            border: 1px solid #1e293b;
+            padding: 8px 6px;
+            text-align: center;
+            font-weight: 700;
+        }
+
+        .reexam-table tbody td {
+            border: 1px solid #cbd5e1;
+            padding: 7px 8px;
+            text-align: center;
+            color: #0f172a;
+        }
+
+        .reexam-table tbody tr:nth-child(even) {
+            background: #f8fafc;
+        }
+
+        .score-badge {
+            display: inline-block;
+            background: #fee2e2;
+            color: #991b1b;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-weight: 800;
+            font-size: 13px;
+        }
+
+        .score-sub {
+            display: block;
+            font-size: 11px;
+            color: #64748b;
+            margin-top: 2px;
+        }
+
+        .phone-cell {
+            font-family: monospace;
+            font-size: 13.5px;
+            font-weight: 700;
+            direction: ltr;
+        }
+
+        .btn-whatsapp {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: #16a34a;
+            color: #ffffff;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 7px;
+            font-size: 12.5px;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+
+        .btn-whatsapp:hover {
+            background: #15803d;
+        }
+
+        .btn-whatsapp.sent {
+            background: #64748b;
+        }
+
+        .empty-placeholder {
+            text-align: center;
+            padding: 50px 20px;
+            background: #ffffff;
+            border-radius: 12px;
+            border: 2px dashed #cbd5e1;
+            color: #64748b;
+        }
+
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 8mm 8mm;
+            }
+
+            html, body {
+                background: #ffffff !important;
+                color: #000000 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                width: 100% !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            .controls-card, .note-box, .sidebar, .top-header, #sidebarOverlay, .no-print, #statusBar, .col-action {
+                display: none !important;
+            }
+
+            .report-sheet {
+                border: none !important;
+                box-shadow: none !important;
+                padding: 0 !important;
+            }
+
+            .reexam-table {
+                border: 1.5px solid #000000 !important;
+                font-size: 12px !important;
+            }
+
+            .reexam-table thead th {
+                background-color: #1e293b !important;
+                color: #ffffff !important;
+                border: 1px solid #000000 !important;
+                padding: 5px !important;
+            }
+
+            .reexam-table tbody td {
+                border: 1px solid #334155 !important;
+                padding: 4px 6px !important;
+                color: #000000 !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="statusBar" class="status-bar" style="display:none;"></div>
+
+    <div class="note-box no-print">
+        🔄 تعرض هذه الصفحة الطلاب الذين امتحنوا وحصلوا على أقل من 50% (أقل من 25 من 50) في المادة، لإرسال رسالة واتساب بموعد امتحان الإعادة أو طباعة كشف PDF بالأسماء والمواد وأرقام التليفونات.
+    </div>
+
+    <div class="controls-card no-print">
+        <div class="controls-grid">
+            <div class="control-group">
+                <label>📅 السنة الدراسية</label>
+                <select id="academicYearSelect"></select>
+            </div>
+
+            <div class="control-group">
+                <label>🗓️ التيرم</label>
+                <select id="termSelect">
+                    <option value="ت1">التيرم الأول (ت1)</option>
+                    <option value="ت2">التيرم الثاني (ت2)</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label>📖 المادة</label>
+                <select id="subjectSelect">
+                    <option value="">-- جميع المواد --</option>
+                    <option value="ألحان">ألحان</option>
+                    <option value="قبطي">قبطي</option>
+                    <option value="أجبية">أجبية</option>
+                    <option value="طقس">طقس</option>
+                    <option value="مواد متغيرة">مواد متغيرة</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label>🏫 المرحلة (اختياري)</label>
+                <select id="stageSelect" onchange="onStageChanged()">
+                    <option value="">-- جميع المراحل --</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label>📋 الفصل (اختياري)</label>
+                <select id="classSelect">
+                    <option value="">-- جميع الفصول --</option>
+                </select>
+            </div>
+        </div>
+
+        <label class="checkbox-row">
+            <input type="checkbox" id="onlyExaminedCheck" checked>
+            الطلبة الذين امتحنوا فقط (درجة الامتحان أكبر من 0)
+        </label>
+
+        <div class="message-box">
+            <label for="messageTemplate">💬 نص رسالة امتحان الإعادة (تُرسل عبر واتساب):</label>
+            <textarea id="messageTemplate">سلام ونعمة، نبلغكم بأن الطالب ({الاسم}) لديه امتحان إعادة في مادة ({المادة}) عن {التيرم} للعام الدراسي {السنة} لحصوله على {الدرجة} من 50. برجاء المتابعة والاستعداد للامتحان.</textarea>
+            <div class="message-hints">المتغيرات المتاحة: {الاسم} ، {المادة} ، {الدرجة} ، {التيرم} ، {السنة} ، {الفصل}</div>
+        </div>
+
+        <div class="actions-row">
+            <button class="btn-action btn-search" onclick="loadReexamStudents()">🔍 عرض الطلاب</button>
+            <button class="btn-action btn-print" onclick="printReport()">🖨️ طباعة / حفظ PDF</button>
+            <button class="btn-action btn-pdf" id="btnDownloadPdf" onclick="downloadDirectPdf()">📥 تنزيل PDF مباشر</button>
+            <button class="btn-action btn-excel" onclick="exportExcel()">📊 تصدير Excel</button>
+        </div>
+    </div>
+
+    <div id="mainContentArea">
+        <div class="empty-placeholder">
+            <div style="font-size:44px; margin-bottom:10px;">🔄</div>
+            <h3 style="margin:0 0 6px 0; color:#1e293b;">اختر السنة والتيرم والمادة ثم اضغط "عرض الطلاب"</h3>
+            <p style="margin:0; font-size:13.5px;">سيتم عرض جميع الطلاب الحاصلين على أقل من 50% مع أرقامهم وإمكانية إرسال رسالة واتساب وتصدير PDF.</p>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="/js/app.js"></script>
+    <script>
+        let allUserClasses = [];
+        let loadedData = null;
+
+        window.onload = async () => {
+            await loadAcademicYearsDropdown('academicYearSelect');
+
+            try {
+                const settings = await fetchApi('/settings');
+                if (settings && settings.currentTerm) {
+                    const normTerm = settings.currentTerm === '2' || settings.currentTerm === 'ت2' ? 'ت2' : 'ت1';
+                    document.getElementById('termSelect').value = normTerm;
+                }
+            } catch (e) {}
+
+            await initStagesAndClasses();
+        };
+
+        async function initStagesAndClasses() {
+            const res = await fetchApi('/users/me/classes');
+            if (res && res.classes) {
+                allUserClasses = res.classes;
+
+                const stages = Array.from(new Set(allUserClasses.map(c => c.stage).filter(Boolean))).sort();
+                const stageSel = document.getElementById('stageSelect');
+                stageSel.innerHTML = '<option value="">-- جميع المراحل --</option>';
+                stages.forEach(st => {
+                    const opt = document.createElement('option');
+                    opt.value = st;
+                    opt.textContent = st;
+                    stageSel.appendChild(opt);
+                });
+
+                populateClassDropdown();
+            }
+        }
+
+        function onStageChanged() {
+            populateClassDropdown();
+        }
+
+        function populateClassDropdown() {
+            const stage = document.getElementById('stageSelect').value;
+            const classSel = document.getElementById('classSelect');
+            const filtered = stage ? allUserClasses.filter(c => c.stage === stage) : allUserClasses;
+
+            let html = '<option value="">-- جميع الفصول --</option>';
+            filtered
+                .slice()
+                .sort((a, b) => (a.stage || '').localeCompare(b.stage || '') || a.name.localeCompare(b.name))
+                .forEach(c => {
+                    html += `<option value="${c.id}">${c.name}${!stage && c.stage ? ` (${c.stage})` : ''}</option>`;
+                });
+
+            classSel.innerHTML = html;
+        }
+
+        async function loadReexamStudents() {
+            const academicYear = document.getElementById('academicYearSelect').value;
+            const term = document.getElementById('termSelect').value;
+            const subject = document.getElementById('subjectSelect').value;
+            const stage = document.getElementById('stageSelect').value;
+            const classId = document.getElementById('classSelect').value;
+            const onlyExamined = document.getElementById('onlyExaminedCheck').checked;
+
+            const container = document.getElementById('mainContentArea');
+            container.innerHTML = '<div class="empty-placeholder"><div class="spinner" style="margin:20px auto;"></div>جاري البحث عن طلاب امتحان الإعادة...</div>';
+
+            const params = new URLSearchParams();
+            if (academicYear) params.append('academicYear', academicYear);
+            if (term) params.append('term', term);
+            if (subject) params.append('subject', subject);
+            if (stage) params.append('stage', stage);
+            if (classId) params.append('classId', classId);
+            params.append('onlyExamined', onlyExamined ? 'true' : 'false');
+
+            const res = await fetchApi(`/grades/reexam-students?${params.toString()}`);
+
+            if (!res || !res.success) {
+                container.innerHTML = '<div class="empty-placeholder" style="color:var(--danger);">❌ حدث خطأ أثناء تحميل البيانات.</div>';
+                return;
+            }
+
+            loadedData = res;
+            renderReport(container);
+        }
+
+        function renderReport(container) {
+            const students = loadedData?.students || [];
+            const termLabel = loadedData.term === 'ت2' ? 'التيرم الثاني' : 'التيرم الأول';
+            const selectedSubject = document.getElementById('subjectSelect').value || 'جميع المواد';
+
+            if (students.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-placeholder">
+                        <div style="font-size:44px; margin-bottom:10px;">🎉</div>
+                        <h3 style="margin:0 0 6px 0; color:#166534;">لا يوجد طلاب حاصلون على أقل من 50%</h3>
+                        <p style="margin:0; font-size:13.5px;">لم يتم العثور على طلاب تنطبق عليهم شروط الإعادة في الاختيارات المحددة.</p>
+                    </div>`;
+                return;
+            }
+
+            const rowsHtml = students.map((s, idx) => {
+                const phoneDisplay = s.phone ? escapeHtml(s.phone) : '—';
+                const waBtn = s.phone
+                    ? `<button type="button" class="btn-whatsapp" onclick="openWhatsApp(${idx}, this)">💬 واتساب</button>`
+                    : `<span style="color:#94a3b8; font-size:12px;">لا يوجد رقم</span>`;
+
+                return `
+                    <tr>
+                        <td>${idx + 1}</td>
+                        <td style="text-align:right; font-weight:700;">${escapeHtml(s.studentName)}</td>
+                        <td>${escapeHtml(s.className)}${s.stage ? ` <span style="color:#64748b; font-size:11.5px;">(${escapeHtml(s.stage)})</span>` : ''}</td>
+                        <td style="font-weight:700; color:#1e3a8a;">${escapeHtml(s.subject)}</td>
+                        <td>
+                            <span class="score-badge">${s.totalScore} / 50 (${s.percentage}%)</span>
+                            <span class="score-sub">امتحان: ${s.examScore} | غياب: ${s.attendanceScore}</span>
+                        </td>
+                        <td class="phone-cell">${phoneDisplay}</td>
+                        <td class="col-action">${waBtn}</td>
+                    </tr>`;
+            }).join('');
+
+            container.innerHTML = `
+                <div class="report-sheet" id="pdfSheet">
+                    <div class="sheet-header">
+                        <div class="sheet-title-top">
+                            <span class="church-title">⛪ مدرسة القديس ديديموس - كنيسة الشهيد العظيم مارمينا والبابا كيرلس السادس</span>
+                            <span class="sheet-main-title">🔄 كشف طلاب امتحان الإعادة (أقل من 50%)</span>
+                            <span style="font-size:12px; color:#475569;">تاريخ الطباعة: <strong>${new Date().toLocaleDateString('ar-EG')}</strong></span>
+                        </div>
+                        <div class="sheet-meta-bar">
+                            <div class="sheet-meta-item">📅 <strong>السنة:</strong> ${escapeHtml(loadedData.academicYear)}</div>
+                            <div class="sheet-meta-item">🗓️ <strong>التيرم:</strong> ${termLabel}</div>
+                            <div class="sheet-meta-item">📖 <strong>المادة:</strong> ${escapeHtml(selectedSubject)}</div>
+                            <div class="sheet-meta-item">👥 <strong>العدد الإجمالي:</strong> ${students.length}</div>
+                        </div>
+                    </div>
+
+                    <table class="reexam-table">
+                        <thead>
+                            <tr>
+                                <th style="width:40px;">#</th>
+                                <th style="text-align:right;">اسم الطالب</th>
+                                <th>الفصل والمرحلة</th>
+                                <th>المادة</th>
+                                <th>المجموع (50)</th>
+                                <th>رقم التليفون</th>
+                                <th class="col-action">رسالة واتساب</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rowsHtml}
+                        </tbody>
+                    </table>
+                </div>`;
+        }
+
+        function formatEgyptPhone(rawPhone) {
+            let digits = String(rawPhone || '').replace(/\D/g, '');
+            if (!digits) return '';
+            if (digits.startsWith('00')) digits = digits.slice(2);
+            if (digits.startsWith('0')) digits = '2' + digits;
+            else if (!digits.startsWith('20')) digits = '20' + digits;
+            return digits;
+        }
+
+        function openWhatsApp(index, btnEl) {
+            const s = loadedData?.students?.[index];
+            if (!s || !s.phone) return;
+
+            const cleanPhone = formatEgyptPhone(s.phone);
+            if (!cleanPhone) {
+                showStatus('statusBar', 'error', 'رقم التليفون غير صالح');
+                return;
+            }
+
+            const termLabel = loadedData.term === 'ت2' ? 'التيرم الثاني' : 'التيرم الأول';
+            const template = document.getElementById('messageTemplate').value || '';
+            const msg = template
+                .replaceAll('{الاسم}', s.studentName || '')
+                .replaceAll('{المادة}', s.subject || '')
+                .replaceAll('{الدرجة}', String(s.totalScore ?? ''))
+                .replaceAll('{التيرم}', termLabel)
+                .replaceAll('{السنة}', loadedData.academicYear || '')
+                .replaceAll('{الفصل}', s.className || '');
+
+            const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`;
+            window.open(url, '_blank');
+
+            if (btnEl) {
+                btnEl.classList.add('sent');
+                btnEl.textContent = '✓ تم الفتح';
+            }
+        }
+
+        function printReport() {
+            if (!loadedData || !loadedData.students || loadedData.students.length === 0) {
+                showStatus('statusBar', 'error', 'اضغط على "عرض الطلاب" أولاً قبل الطباعة');
+                return;
+            }
+            window.print();
+        }
+
+        async function downloadDirectPdf() {
+            const element = document.getElementById('pdfSheet');
+            if (!element || !loadedData || loadedData.students.length === 0) {
+                showStatus('statusBar', 'error', 'اضغط على "عرض الطلاب" أولاً قبل تنزيل الـ PDF');
+                return;
+            }
+
+            const subject = document.getElementById('subjectSelect').value || 'جميع_المواد';
+            const year = (loadedData.academicYear || '').replace('/', '-');
+            const term = loadedData.term || '';
+
+            const btn = document.getElementById('btnDownloadPdf');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '⏳ جاري إنشاء الـ PDF...';
+            btn.disabled = true;
+
+            // Temporarily hide WhatsApp column during PDF capture
+            const actionCells = element.querySelectorAll('.col-action');
+            actionCells.forEach(el => el.style.display = 'none');
+
+            const opt = {
+                margin: [8, 8, 8, 8],
+                filename: `طلاب_الإعادة_${subject}_${term}_${year}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, backgroundColor: '#ffffff', useCORS: true },
+                pagebreak: { mode: ['css', 'legacy'], avoid: ['tr'] },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            try {
+                await html2pdf().set(opt).from(element).save();
+            } catch (err) {
+                console.error('PDF error', err);
+                showStatus('statusBar', 'error', 'حدث خطأ أثناء إنشاء الـ PDF، يمكنك استخدام زر "طباعة / حفظ PDF".');
+            } finally {
+                actionCells.forEach(el => el.style.display = '');
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }
+        }
+
+        function exportExcel() {
+            if (!loadedData || !loadedData.students || loadedData.students.length === 0) {
+                showStatus('statusBar', 'error', 'اضغط على "عرض الطلاب" أولاً قبل التصدير');
+                return;
+            }
+
+            const subject = document.getElementById('subjectSelect').value || 'جميع_المواد';
+            const year = (loadedData.academicYear || '').replace('/', '-');
+
+            let csvContent = "\uFEFF";
+            csvContent += "#,ID الطالب,اسم الطالب,المرحلة,الفصل,المادة,درجة الامتحان,درجة الغياب,المجموع من 50,النسبة %,رقم التليفون\n";
+
+            loadedData.students.forEach((s, idx) => {
+                const row = [
+                    `"${idx + 1}"`,
+                    `"${s.studentId}"`,
+                    `"${s.studentName}"`,
+                    `"${s.stage || ''}"`,
+                    `"${s.className || ''}"`,
+                    `"${s.subject || ''}"`,
+                    `"${s.examScore}"`,
+                    `"${s.attendanceScore}"`,
+                    `"${s.totalScore}"`,
+                    `"${s.percentage}%"`,
+                    `"${s.phone || ''}"`
+                ];
+                csvContent += row.join(",") + "\n";
+            });
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `طلاب_الإعادة_${subject}_${loadedData.term}_${year}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            window.URL.revokeObjectURL(url);
+        }
+
+        function escapeHtml(text) {
+            return String(text ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+    </script>
+    <script src="/js/layout.js"></script>
+</body>
+</html>

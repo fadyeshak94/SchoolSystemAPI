@@ -444,6 +444,165 @@ public class GradesController : ControllerBase
         });
     }
 
+    // 2.6. جلب الطلاب الحاصلين على أقل من 50% (أقل من 25 من 50) لامتحان الإعادة
+    [HttpGet("reexam-students")]
+    public async Task<IActionResult> GetReexamStudents(
+        [FromQuery] string? academicYear,
+        [FromQuery] string? term,
+        [FromQuery] string? subject,
+        [FromQuery] string? stage,
+        [FromQuery] int? classId,
+        [FromQuery] bool onlyExamined = true)
+    {
+        var appSettings = (await _uow.AppSettings.FindAsync(s => true)).FirstOrDefault();
+        var resolvedYear = !string.IsNullOrEmpty(academicYear) ? academicYear : (appSettings?.AcademicYear ?? "2024/2025");
+        var resolvedTermRaw = !string.IsNullOrEmpty(term) ? term : (appSettings?.CurrentTerm ?? "1");
+        var normalizedTerm = NormalizeTerm(resolvedTermRaw);
+
+        var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "Secretary";
+        var userIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        int.TryParse(userIdStr, out int userId);
+
+        string? stageAccess = null;
+        List<ServantAssignment> servantAssignments = new();
+
+        if (role == "StageSupervisor")
+        {
+            stageAccess = User.FindFirst("StageAccess")?.Value?.Trim();
+        }
+        else if (role == "Servant")
+        {
+            servantAssignments = (await _uow.ServantAssignments.FindAsync(sa => sa.UserId == userId)).ToList();
+        }
+        else if (role != "Admin" && role != "HeadSecretary" && role != "Secretary" && role != "User")
+        {
+            return Forbid();
+        }
+
+        var allGrades = await _uow.StudentGrades.GetQueryable()
+            .Include(g => g.Student)
+                .ThenInclude(s => s.Enrollments)
+                    .ThenInclude(e => e.ClassRoom)
+            .Where(g => g.AcademicYear == resolvedYear)
+            .ToListAsync();
+
+        var filteredGrades = allGrades
+            .Where(g => NormalizeTerm(g.Term) == normalizedTerm)
+            .Where(g => (g.ExamScore + g.AttendanceScore) < 25m)
+            .Where(g => !onlyExamined || g.ExamScore > 0m);
+
+        if (!string.IsNullOrWhiteSpace(subject))
+        {
+            var normSub = NormalizeSubject(subject);
+            filteredGrades = filteredGrades.Where(g => NormalizeSubject(g.SubjectName) == normSub);
+        }
+
+        var results = new List<object>();
+
+        foreach (var g in filteredGrades)
+        {
+            if (g.Student == null) continue;
+
+            var enrollment = g.Student.Enrollments?
+                .FirstOrDefault(e => e.AcademicYear == resolvedYear)
+                ?? g.Student.Enrollments?.OrderByDescending(e => e.Id).FirstOrDefault();
+
+            var cls = enrollment?.ClassRoom;
+            var clsStage = cls?.Stage ?? "";
+            var clsName = cls?.Name ?? "غير مسجل";
+            var clsId = cls?.Id ?? 0;
+
+            if (role == "StageSupervisor" && !clsStage.Trim().Equals(stageAccess, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            if (role == "Servant")
+            {
+                var normSub = NormalizeSubject(g.SubjectName);
+                bool hasAccess = servantAssignments.Any(sa =>
+                    sa.ClassRoomId == clsId && NormalizeSubject(sa.SubjectName) == normSub);
+                if (!hasAccess) continue;
+            }
+
+            if (!string.IsNullOrWhiteSpace(stage) && !clsStage.Trim().Equals(stage.Trim(), StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            if (classId.HasValue && classId.Value > 0 && clsId != classId.Value)
+                continue;
+
+            var (phone, hasWhatsapp) = ExtractPrimaryPhone(g.Student.PhonesJson);
+            var totalScore = g.ExamScore + g.AttendanceScore;
+
+            results.Add(new
+            {
+                studentId = g.StudentId,
+                studentName = g.Student.Name,
+                stage = clsStage,
+                classId = clsId,
+                className = clsName,
+                subject = g.SubjectName.Replace("_", " "),
+                examScore = g.ExamScore,
+                attendanceScore = g.AttendanceScore,
+                totalScore = totalScore,
+                percentage = Math.Round((totalScore / 50m) * 100m, 1),
+                phone = phone,
+                hasWhatsapp = hasWhatsapp
+            });
+        }
+
+        var ordered = results
+            .OrderBy(r => ((dynamic)r).stage)
+            .ThenBy(r => ((dynamic)r).className)
+            .ThenBy(r => ((dynamic)r).subject)
+            .ThenBy(r => ((dynamic)r).studentName)
+            .ToList();
+
+        return Ok(new
+        {
+            success = true,
+            academicYear = resolvedYear,
+            term = normalizedTerm,
+            totalCount = ordered.Count,
+            students = ordered
+        });
+    }
+
+    private static (string phone, bool hasWhatsapp) ExtractPrimaryPhone(string? phonesJson)
+    {
+        if (string.IsNullOrWhiteSpace(phonesJson) || phonesJson == "[]")
+            return ("", false);
+
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(phonesJson);
+            if (doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Array)
+            {
+                foreach (var item in doc.RootElement.EnumerateArray())
+                {
+                    if (item.ValueKind == System.Text.Json.JsonValueKind.Object)
+                    {
+                        var num = item.TryGetProperty("number", out var nProp) ? nProp.GetString() ?? "" : "";
+                        var wa = item.TryGetProperty("whatsapp", out var wProp) && wProp.ValueKind == System.Text.Json.JsonValueKind.True;
+                        if (!string.IsNullOrWhiteSpace(num))
+                            return (num.Trim(), wa);
+                    }
+                    else if (item.ValueKind == System.Text.Json.JsonValueKind.String)
+                    {
+                        var num = item.GetString() ?? "";
+                        if (!string.IsNullOrWhiteSpace(num))
+                            return (num.Trim(), false);
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Fallback if stored as plain string
+            return (phonesJson.Trim(), false);
+        }
+
+        return ("", false);
+    }
+
     private async Task<bool> IsUserAuthorizedForClassAndSubject(int classId, string subject)
     {
         var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "Secretary";
