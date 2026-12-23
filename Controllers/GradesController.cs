@@ -452,7 +452,7 @@ public class GradesController : ControllerBase
         [FromQuery] string? subject,
         [FromQuery] string? stage,
         [FromQuery] int? classId,
-        [FromQuery] bool onlyExamined = true)
+        [FromQuery] string? examStatus = "all")
     {
         var appSettings = (await _uow.AppSettings.FindAsync(s => true)).FirstOrDefault();
         var resolvedYear = !string.IsNullOrEmpty(academicYear) ? academicYear : (appSettings?.AcademicYear ?? "2024/2025");
@@ -488,8 +488,16 @@ public class GradesController : ControllerBase
 
         var filteredGrades = allGrades
             .Where(g => NormalizeTerm(g.Term) == normalizedTerm)
-            .Where(g => (g.ExamScore + g.AttendanceScore) < 25m)
-            .Where(g => !onlyExamined || g.ExamScore > 0m);
+            .Where(g => (g.ExamScore + g.AttendanceScore) < 25m);
+
+        if (examStatus == "examined")
+        {
+            filteredGrades = filteredGrades.Where(g => g.ExamScore > 1m);
+        }
+        else if (examStatus == "absent")
+        {
+            filteredGrades = filteredGrades.Where(g => g.ExamScore <= 1m);
+        }
 
         if (!string.IsNullOrWhiteSpace(subject))
         {
@@ -497,7 +505,7 @@ public class GradesController : ControllerBase
             filteredGrades = filteredGrades.Where(g => NormalizeSubject(g.SubjectName) == normSub);
         }
 
-        var results = new List<object>();
+        var studentMap = new Dictionary<int, ReexamStudentGroup>();
 
         foreach (var g in filteredGrades)
         {
@@ -529,31 +537,63 @@ public class GradesController : ControllerBase
             if (classId.HasValue && classId.Value > 0 && clsId != classId.Value)
                 continue;
 
-            var (phone, hasWhatsapp) = ExtractPrimaryPhone(g.Student.PhonesJson);
-            var totalScore = g.ExamScore + g.AttendanceScore;
-
-            results.Add(new
+            if (!studentMap.TryGetValue(g.StudentId, out var group))
             {
-                studentId = g.StudentId,
-                studentName = g.Student.Name,
-                stage = clsStage,
-                classId = clsId,
-                className = clsName,
-                subject = g.SubjectName.Replace("_", " "),
-                examScore = g.ExamScore,
-                attendanceScore = g.AttendanceScore,
-                totalScore = totalScore,
-                percentage = Math.Round((totalScore / 50m) * 100m, 1),
-                phone = phone,
-                hasWhatsapp = hasWhatsapp
+                var (phone, hasWhatsapp) = ExtractPrimaryPhone(g.Student.PhonesJson);
+                group = new ReexamStudentGroup
+                {
+                    StudentId = g.StudentId,
+                    StudentName = g.Student.Name,
+                    Stage = clsStage,
+                    ClassId = clsId,
+                    ClassName = clsName,
+                    Phone = phone,
+                    HasWhatsapp = hasWhatsapp
+                };
+                studentMap[g.StudentId] = group;
+            }
+
+            var totalScore = g.ExamScore + g.AttendanceScore;
+            bool attendedExam = g.ExamScore > 1m;
+            string statusLabel = attendedExam ? "امتحن (أقل من 50%)" : "لم يحضر الامتحان";
+
+            group.Subjects.Add(new ReexamSubjectItem
+            {
+                Subject = g.SubjectName.Replace("_", " "),
+                ExamScore = g.ExamScore,
+                AttendanceScore = g.AttendanceScore,
+                TotalScore = totalScore,
+                Percentage = Math.Round((totalScore / 50m) * 100m, 1),
+                AttendedExam = attendedExam,
+                StatusLabel = statusLabel
             });
         }
 
-        var ordered = results
-            .OrderBy(r => ((dynamic)r).stage)
-            .ThenBy(r => ((dynamic)r).className)
-            .ThenBy(r => ((dynamic)r).subject)
-            .ThenBy(r => ((dynamic)r).studentName)
+        var ordered = studentMap.Values
+            .OrderBy(r => r.Stage)
+            .ThenBy(r => r.ClassName)
+            .ThenBy(r => r.StudentName)
+            .Select(r => new
+            {
+                studentId = r.StudentId,
+                studentName = r.StudentName,
+                stage = r.Stage,
+                classId = r.ClassId,
+                className = r.ClassName,
+                phone = r.Phone,
+                hasWhatsapp = r.HasWhatsapp,
+                subjectsText = string.Join("، ", r.Subjects.Select(s => s.Subject)),
+                subjects = r.Subjects.Select(s => new
+                {
+                    subject = s.Subject,
+                    examScore = s.ExamScore,
+                    attendanceScore = s.AttendanceScore,
+                    totalScore = s.TotalScore,
+                    percentage = s.Percentage,
+                    attendedExam = s.AttendedExam,
+                    statusLabel = s.StatusLabel
+                }).ToList()
+            })
             .ToList();
 
         return Ok(new
@@ -564,6 +604,29 @@ public class GradesController : ControllerBase
             totalCount = ordered.Count,
             students = ordered
         });
+    }
+
+    private sealed class ReexamStudentGroup
+    {
+        public int StudentId { get; set; }
+        public string StudentName { get; set; } = string.Empty;
+        public string Stage { get; set; } = string.Empty;
+        public int ClassId { get; set; }
+        public string ClassName { get; set; } = string.Empty;
+        public string Phone { get; set; } = string.Empty;
+        public bool HasWhatsapp { get; set; }
+        public List<ReexamSubjectItem> Subjects { get; set; } = new();
+    }
+
+    private sealed class ReexamSubjectItem
+    {
+        public string Subject { get; set; } = string.Empty;
+        public decimal ExamScore { get; set; }
+        public decimal AttendanceScore { get; set; }
+        public decimal TotalScore { get; set; }
+        public decimal Percentage { get; set; }
+        public bool AttendedExam { get; set; }
+        public string StatusLabel { get; set; } = string.Empty;
     }
 
     private static (string phone, bool hasWhatsapp) ExtractPrimaryPhone(string? phonesJson)

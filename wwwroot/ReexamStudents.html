@@ -247,6 +247,62 @@
             margin-top: 2px;
         }
 
+        .subjects-inline {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            justify-content: center;
+        }
+
+        .subject-chip {
+            background: #e0e7ff;
+            color: #1e3a8a;
+            border: 1px solid #c7d2fe;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-weight: 700;
+            font-size: 12.5px;
+            white-space: nowrap;
+        }
+
+        .subject-detail-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 3px 6px;
+            border-radius: 6px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            margin-bottom: 4px;
+            font-size: 12px;
+            text-align: right;
+        }
+
+        .subject-detail-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .status-badge {
+            padding: 2px 7px;
+            border-radius: 5px;
+            font-weight: 700;
+            font-size: 11px;
+            white-space: nowrap;
+        }
+
+        .status-examined {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fecaca;
+        }
+
+        .status-absent {
+            background: #f3e8ff;
+            color: #6b21a8;
+            border: 1px solid #e9d5ff;
+        }
+
         .phone-cell {
             font-family: monospace;
             font-size: 13.5px;
@@ -338,7 +394,7 @@
     <div id="statusBar" class="status-bar" style="display:none;"></div>
 
     <div class="note-box no-print">
-        🔄 تعرض هذه الصفحة الطلاب الذين امتحنوا وحصلوا على أقل من 50% (أقل من 25 من 50) في المادة، لإرسال رسالة واتساب بموعد امتحان الإعادة أو طباعة كشف PDF بالأسماء والمواد وأرقام التليفونات.
+        🔄 تعرض هذه الصفحة الطلاب الحاصلين على أقل من 50% (أقل من 25 من 50)، مع تجميع مواد كل طالب في صف واحد وتوضيح ما إذا كان الطالب <strong>امتحن وأقل من 50%</strong> أو <strong>لم يحضر الامتحان (درجة الامتحان ≤ 1)</strong>.
     </div>
 
     <div class="controls-card no-print">
@@ -381,16 +437,20 @@
                     <option value="">-- جميع الفصول --</option>
                 </select>
             </div>
-        </div>
 
-        <label class="checkbox-row">
-            <input type="checkbox" id="onlyExaminedCheck" checked>
-            الطلبة الذين امتحنوا فقط (درجة الامتحان أكبر من 0)
-        </label>
+            <div class="control-group">
+                <label>📌 حالة الامتحان</label>
+                <select id="examStatusSelect">
+                    <option value="all">الكل (امتحن + لم يحضر)</option>
+                    <option value="examined">امتحن وأقل من 50% فقط (درجة &gt; 1)</option>
+                    <option value="absent">لم يحضر الامتحان فقط (درجة ≤ 1)</option>
+                </select>
+            </div>
+        </div>
 
         <div class="message-box">
             <label for="messageTemplate">💬 نص رسالة امتحان الإعادة (تُرسل عبر واتساب):</label>
-            <textarea id="messageTemplate">سلام ونعمة، نبلغكم بأن الطالب ({الاسم}) لديه امتحان إعادة في مادة ({المادة}) عن {التيرم} للعام الدراسي {السنة} لحصوله على {الدرجة} من 50. برجاء المتابعة والاستعداد للامتحان.</textarea>
+            <textarea id="messageTemplate">سلام ونعمة، نبلغكم بأن الطالب ({الاسم}) لديه امتحان إعادة في مادة ({المادة}) عن {التيرم} للعام الدراسي {السنة}. التفاصيل: {الدرجة}. برجاء المتابعة والاستعداد للامتحان.</textarea>
             <div class="message-hints">المتغيرات المتاحة: {الاسم} ، {المادة} ، {الدرجة} ، {التيرم} ، {السنة} ، {الفصل}</div>
         </div>
 
@@ -475,7 +535,7 @@
             const subject = document.getElementById('subjectSelect').value;
             const stage = document.getElementById('stageSelect').value;
             const classId = document.getElementById('classSelect').value;
-            const onlyExamined = document.getElementById('onlyExaminedCheck').checked;
+            const examStatus = document.getElementById('examStatusSelect').value;
 
             const container = document.getElementById('mainContentArea');
             container.innerHTML = '<div class="empty-placeholder"><div class="spinner" style="margin:20px auto;"></div>جاري البحث عن طلاب امتحان الإعادة...</div>';
@@ -486,7 +546,7 @@
             if (subject) params.append('subject', subject);
             if (stage) params.append('stage', stage);
             if (classId) params.append('classId', classId);
-            params.append('onlyExamined', onlyExamined ? 'true' : 'false');
+            if (examStatus) params.append('examStatus', examStatus);
 
             const res = await fetchApi(`/grades/reexam-students?${params.toString()}`);
 
@@ -520,16 +580,26 @@
                     ? `<button type="button" class="btn-whatsapp" onclick="openWhatsApp(${idx}, this)">💬 واتساب</button>`
                     : `<span style="color:#94a3b8; font-size:12px;">لا يوجد رقم</span>`;
 
+                const subjectsChips = (s.subjects || [])
+                    .map(sub => `<span class="subject-chip">${escapeHtml(sub.subject)}</span>`)
+                    .join('');
+
+                const detailsHtml = (s.subjects || []).map(sub => {
+                    const badgeClass = sub.attendedExam ? 'status-examined' : 'status-absent';
+                    return `
+                        <div class="subject-detail-item">
+                            <span><strong>${escapeHtml(sub.subject)}:</strong> ${sub.totalScore} / 50 <span style="color:#64748b;">(امتحان: ${sub.examScore} | غياب: ${sub.attendanceScore})</span></span>
+                            <span class="status-badge ${badgeClass}">${escapeHtml(sub.statusLabel)}</span>
+                        </div>`;
+                }).join('');
+
                 return `
                     <tr>
                         <td>${idx + 1}</td>
                         <td style="text-align:right; font-weight:700;">${escapeHtml(s.studentName)}</td>
                         <td>${escapeHtml(s.className)}${s.stage ? ` <span style="color:#64748b; font-size:11.5px;">(${escapeHtml(s.stage)})</span>` : ''}</td>
-                        <td style="font-weight:700; color:#1e3a8a;">${escapeHtml(s.subject)}</td>
-                        <td>
-                            <span class="score-badge">${s.totalScore} / 50 (${s.percentage}%)</span>
-                            <span class="score-sub">امتحان: ${s.examScore} | غياب: ${s.attendanceScore}</span>
-                        </td>
+                        <td><div class="subjects-inline">${subjectsChips}</div></td>
+                        <td>${detailsHtml}</td>
                         <td class="phone-cell">${phoneDisplay}</td>
                         <td class="col-action">${waBtn}</td>
                     </tr>`;
@@ -547,18 +617,18 @@
                             <div class="sheet-meta-item">📅 <strong>السنة:</strong> ${escapeHtml(loadedData.academicYear)}</div>
                             <div class="sheet-meta-item">🗓️ <strong>التيرم:</strong> ${termLabel}</div>
                             <div class="sheet-meta-item">📖 <strong>المادة:</strong> ${escapeHtml(selectedSubject)}</div>
-                            <div class="sheet-meta-item">👥 <strong>العدد الإجمالي:</strong> ${students.length}</div>
+                            <div class="sheet-meta-item">👥 <strong>عدد الطلاب:</strong> ${students.length}</div>
                         </div>
                     </div>
 
                     <table class="reexam-table">
                         <thead>
                             <tr>
-                                <th style="width:40px;">#</th>
+                                <th style="width:36px;">#</th>
                                 <th style="text-align:right;">اسم الطالب</th>
                                 <th>الفصل والمرحلة</th>
-                                <th>المادة</th>
-                                <th>المجموع (50)</th>
+                                <th>المواد</th>
+                                <th>تفاصيل الدرجات وحالة الامتحان</th>
                                 <th>رقم التليفون</th>
                                 <th class="col-action">رسالة واتساب</th>
                             </tr>
@@ -590,11 +660,15 @@
             }
 
             const termLabel = loadedData.term === 'ت2' ? 'التيرم الثاني' : 'التيرم الأول';
+            const scoresSummary = (s.subjects || [])
+                .map(sub => `${sub.subject}: ${sub.totalScore}/50 (${sub.statusLabel})`)
+                .join(' - ');
+
             const template = document.getElementById('messageTemplate').value || '';
             const msg = template
                 .replaceAll('{الاسم}', s.studentName || '')
-                .replaceAll('{المادة}', s.subject || '')
-                .replaceAll('{الدرجة}', String(s.totalScore ?? ''))
+                .replaceAll('{المادة}', s.subjectsText || '')
+                .replaceAll('{الدرجة}', scoresSummary)
                 .replaceAll('{التيرم}', termLabel)
                 .replaceAll('{السنة}', loadedData.academicYear || '')
                 .replaceAll('{الفصل}', s.className || '');
@@ -667,20 +741,20 @@
             const year = (loadedData.academicYear || '').replace('/', '-');
 
             let csvContent = "\uFEFF";
-            csvContent += "#,ID الطالب,اسم الطالب,المرحلة,الفصل,المادة,درجة الامتحان,درجة الغياب,المجموع من 50,النسبة %,رقم التليفون\n";
+            csvContent += "#,ID الطالب,اسم الطالب,المرحلة,الفصل,المواد,تفاصيل الدرجات وحالة الامتحان,رقم التليفون\n";
 
             loadedData.students.forEach((s, idx) => {
+                const detailsText = (s.subjects || [])
+                    .map(sub => `${sub.subject}: ${sub.totalScore}/50 [امتحان:${sub.examScore} - غياب:${sub.attendanceScore}] (${sub.statusLabel})`)
+                    .join(' | ');
                 const row = [
                     `"${idx + 1}"`,
                     `"${s.studentId}"`,
                     `"${s.studentName}"`,
                     `"${s.stage || ''}"`,
                     `"${s.className || ''}"`,
-                    `"${s.subject || ''}"`,
-                    `"${s.examScore}"`,
-                    `"${s.attendanceScore}"`,
-                    `"${s.totalScore}"`,
-                    `"${s.percentage}%"`,
+                    `"${s.subjectsText || ''}"`,
+                    `"${detailsText}"`,
                     `"${s.phone || ''}"`
                 ];
                 csvContent += row.join(",") + "\n";
